@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>GTagFemaleModel</AssemblyName>
+    <RootNamespace>GTagFemaleModel</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Version>1.0.0</Version>
+    <DebugType>portable</DebugType>
+    <Optimize>true</Optimize>
+
+    <!-- Portable Gorilla Tag directory detection (override via GORILLA_TAG_DIR or -p:GameDir=...) -->
+    <GameDir Condition="'$(GameDir)' == '' and '$(GORILLA_TAG_DIR)' != ''">$(GORILLA_TAG_DIR)</GameDir>
+    <GameDir Condition="'$(GameDir)' == '' and Exists('$(HOME)/.local/share/Steam/steamapps/common/Gorilla Tag/Gorilla Tag_Data/Managed/Assembly-CSharp.dll')">$(HOME)/.local/share/Steam/steamapps/common/Gorilla Tag</GameDir>
+    <GameDir Condition="'$(GameDir)' == '' and Exists('C:\Program Files (x86)\Steam\steamapps\common\Gorilla Tag\Gorilla Tag_Data\Managed\Assembly-CSharp.dll')">C:\Program Files (x86)\Steam\steamapps\common\Gorilla Tag</GameDir>
+
+    <ManagedDir>$(GameDir)/Gorilla Tag_Data/Managed</ManagedDir>
+    <BepInExCoreDir>$(GameDir)/BepInEx/core</BepInExCoreDir>
+    <BepInExPluginsDir>$(GameDir)/BepInEx/plugins</BepInExPluginsDir>
+
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <NoStdLib>true</NoStdLib>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="mscorlib"><HintPath>$(ManagedDir)/mscorlib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="netstandard"><HintPath>$(ManagedDir)/netstandard.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System"><HintPath>$(ManagedDir)/System.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Core"><HintPath>$(ManagedDir)/System.Core.dll</HintPath><Private>false</Private></Reference>
+
+    <Reference Include="BepInEx"><HintPath>$(BepInExCoreDir)/BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExCoreDir)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="GorillaLibrary"><HintPath>$(BepInExPluginsDir)/Gorilla Library/GorillaLibrary.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="ComputerInterface" Condition="Exists('$(BepInExPluginsDir)/ComputerInterface/ComputerInterface.BepInEx.dll')"><HintPath>$(BepInExPluginsDir)/ComputerInterface/ComputerInterface.BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="ComputerInterface" Condition="!Exists('$(BepInExPluginsDir)/ComputerInterface/ComputerInterface.BepInEx.dll')"><HintPath>$(MSBuildProjectDirectory)/lib/ComputerInterface.BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="BananaOS" Condition="Exists('$(BepInExPluginsDir)/BananaOS.dll')"><HintPath>$(BepInExPluginsDir)/BananaOS.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="BananaOS" Condition="!Exists('$(BepInExPluginsDir)/BananaOS.dll')"><HintPath>$(MSBuildProjectDirectory)/lib/BananaOS.dll</HintPath><Private>false</Private></Reference>
+
+    <Reference Include="Assembly-CSharp"><HintPath>$(ManagedDir)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="PhotonUnityNetworking"><HintPath>$(ManagedDir)/PhotonUnityNetworking.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="PhotonRealtime"><HintPath>$(ManagedDir)/PhotonRealtime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Photon3Unity3D"><HintPath>$(ManagedDir)/Photon3Unity3D.dll</HintPath><Private>false</Private></Reference>
+
+    <Reference Include="UnityEngine"><HintPath>$(ManagedDir)/UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedDir)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(ManagedDir)/UnityEngine.PhysicsModule.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\*.gfmesh" LogicalName="GTagFemaleModel.Resources.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
