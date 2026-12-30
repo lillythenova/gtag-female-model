@@ -2,9 +2,7 @@ bin/
 obj/
 lib/
 private-deps/
-Tools/__pycache__/
 Models/*.blend1
-Models/GorillaPlayer_Original.fbx
 .vs/
 .idea/
 *.user

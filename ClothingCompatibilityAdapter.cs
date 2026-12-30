@@ -21,7 +21,6 @@ namespace GTagFemaleModel
     {
         public bool HasInGameShirt { get; private set; }
         public bool HasInGameShirtOrChest { get; private set; }
-        public bool HasInGameBadge { get; private set; }
         public bool HasUnreadable3DTorsoGarment { get; private set; }
         public bool HasConformed3DShirt { get; private set; }
 
@@ -315,14 +314,12 @@ namespace GTagFemaleModel
         {
             HasInGameShirt = false;
             HasInGameShirtOrChest = false;
-            HasInGameBadge = false;
             try
             {
                 CosmeticsController.CosmeticSet set = rig.inTryOnRoom ? rig.tryOnSet : rig.mergedSet;
                 if (set == null) set = rig.cosmeticSet;
                 if (set == null) return;
 
-                HasInGameBadge = set.HasItemOfCategory(CosmeticsController.CosmeticCategory.Badge);
                 HasInGameShirt = set.HasItemOfCategory(CosmeticsController.CosmeticCategory.Shirt);
                 HasInGameShirtOrChest = HasInGameShirt
                                         || set.HasItemOfCategory(CosmeticsController.CosmeticCategory.Chest);

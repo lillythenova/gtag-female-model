@@ -25,7 +25,6 @@ namespace GTagFemaleModel
         private bool _gameReady;
 
         public FemaleModelProfile LocalProfile => _localProfile;
-        public int ActiveRemoteModelCount => _remoteControllers.Count;
 
         private void Awake()
         {
@@ -103,30 +102,6 @@ namespace GTagFemaleModel
             }
         }
 
-        public void ForceRefreshAllVisuals()
-        {
-            if (_localRigController != null)
-            {
-                _localRigController.ApplyProfile(_localProfile, forceRebuild: true);
-            }
-
-            bool showRemote = ModConfig.ShowRemoteFemaleModels == null || ModConfig.ShowRemoteFemaleModels.Value;
-            foreach (var kv in _remoteControllers)
-            {
-                if (kv.Value == null) continue;
-                if (!showRemote)
-                {
-                    FemaleModelProfile hidden = _remoteProfiles.TryGetValue(kv.Key, out FemaleModelProfile p) ? p : FemaleModelProfile.CreateDefault();
-                    hidden.Enabled = false;
-                    kv.Value.ApplyProfile(hidden, forceRebuild: true);
-                }
-                else if (_remoteProfiles.TryGetValue(kv.Key, out FemaleModelProfile p))
-                {
-                    kv.Value.ApplyProfile(p, forceRebuild: true);
-                }
-            }
-        }
-
         public void ApplyRemoteProfile(int actorNumber, FemaleModelProfile profile)
         {
             if (actorNumber <= 0) return;
@@ -193,16 +168,6 @@ namespace GTagFemaleModel
                     _remoteControllers.Remove(_pruneBuffer[i]);
                 }
                 ctrl.RestoreAndDestroy();
-            }
-        }
-
-        public void OnRigColorChanged(VRRig rig, Color color)
-        {
-            if (rig == null) return;
-            FemaleModelRig ctrl = rig.GetComponent<FemaleModelRig>();
-            if (ctrl != null)
-            {
-                ctrl.OnRigColorUpdated(color);
             }
         }
 

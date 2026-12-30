@@ -2,7 +2,6 @@ using System;
 using System.Text;
 using ComputerInterface.Behaviors.UI;
 using ComputerInterface.Enumerations;
-using ComputerInterface.Extensions;
 using ComputerInterface.Interfaces;
 using ComputerInterface.Models;
 using UnityEngine;
@@ -88,7 +87,6 @@ namespace GTagFemaleModel
                     break;
                 case 2:
                     p.WaistTaper = p.WaistTaper > 0.05f ? 0f : 0.70f;
-                    p.HipCurve = p.WaistTaper;
                     SetProfile(p);
                     break;
                 case 3:
@@ -142,7 +140,6 @@ namespace GTagFemaleModel
                     break;
                 case 2:
                     p.WaistTaper = Mathf.Clamp01(Mathf.Round((p.WaistTaper + dir * 0.05f) * 20f) / 20f);
-                    p.HipCurve = p.WaistTaper;
                     SetProfile(p);
                     break;
                 case 3:

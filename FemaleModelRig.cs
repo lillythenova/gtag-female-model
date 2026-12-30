@@ -91,11 +91,6 @@ namespace GTagFemaleModel
             _clothing.ForceRescanSoon();
         }
 
-        public void OnRigColorUpdated(Color newColor)
-        {
-            // Stock Gorilla Tag / GorillaSkin materials tint our edited mesh natively!
-        }
-
         public void OnCosmeticsChanged()
         {
             _clothing.ForceRescanSoon();

@@ -1,57 +1,33 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 
 namespace GTagFemaleModel
 {
     /// <summary>
-    /// Exact runtime bone & mesh measurements calibrated directly from Gorilla Tag's live
-    /// gorilla_new SkinnedMeshRenderer and faceRenderer so every feminized sculpt, bust contour,
-    /// lash, hair cap, and clothing adaptation aligns to sub-millimeter precision on the real rig.
+    /// Runtime bone and torso bounds calibrated once from Gorilla Tag's live gorilla_new mesh.
     /// </summary>
     public sealed class RigCalibration
     {
         public bool CalibratedFromMesh;
 
-        // Orthonormal basis in bodyBone local space pointing in the rig's (Right, Up, Forward) directions
         public Vector3 BodyRight = Vector3.right;
         public Vector3 BodyUp = Vector3.up;
         public Vector3 BodyFwd = Vector3.forward;
 
-        // Orthonormal basis in headBone local space pointing in the rig's (Right, Up, Forward) directions
         public Vector3 HeadRight = Vector3.right;
         public Vector3 HeadUp = Vector3.up;
         public Vector3 HeadFwd = Vector3.forward;
 
-        // Torso bounds measured in bodyBone space projected along (BodyRight, BodyUp, BodyFwd)
         public Vector3 TorsoMin = new Vector3(-0.145f, -0.385f, -0.130f);
         public Vector3 TorsoMax = new Vector3(0.145f, -0.025f, 0.125f);
         public Vector3 TorsoCenter = new Vector3(0f, -0.215f, -0.005f);
         public float ChestFrontZ = 0.118f;
-        public float ChestHeightY = -0.155f;
-        public float WaistHeightY = -0.255f;
-        public float HipHeightY = -0.335f;
-        public float NeckHeightY = -0.035f;
         public float TorsoHalfWidth = 0.142f;
-        public float TorsoHalfDepth = 0.122f;
 
-        // Head bounds measured in headBone space projected along (HeadRight, HeadUp, HeadFwd)
         public Vector3 HeadMin = new Vector3(-0.136f, 0.015f, -0.132f);
         public Vector3 HeadMax = new Vector3(0.136f, 0.285f, 0.140f);
-        public Vector3 HeadCenter = new Vector3(0f, 0.151f, 0.002f);
-        public float HeadRadiusX = 0.136f;
-        public float HeadRadiusY = 0.135f;
-        public float HeadRadiusZ = 0.136f;
-
-        // Face bounds measured in headBone space from rig.faceSkin / bodyRenderer.faceRenderer
-        public Vector3 FaceCenter = new Vector3(0f, 0.142f, 0.126f);
-        public float FaceWidth = 0.175f;
-        public float FaceHeight = 0.145f;
-        public float FaceFrontZ = 0.134f;
-
-        // Sampled fur UV center from the real Gorilla Tag body mesh so contoured bust matches fur & tag textures seamlessly
-        public Vector2 TorsoFurUv = new Vector2(0.25f, 0.25f);
-        public bool HasValidFurUv;
 
         public Vector3 BodySpaceToLocal(float right, float up, float fwd)
         {
@@ -61,16 +37,6 @@ namespace GTagFemaleModel
         public Vector3 HeadSpaceToLocal(float right, float up, float fwd)
         {
             return HeadRight * right + HeadUp * up + HeadFwd * fwd;
-        }
-
-        public Quaternion BodyBasisRotation()
-        {
-            return Quaternion.LookRotation(BodyFwd, BodyUp);
-        }
-
-        public Quaternion HeadBasisRotation()
-        {
-            return Quaternion.LookRotation(HeadFwd, HeadUp);
         }
     }
 
@@ -94,10 +60,8 @@ namespace GTagFemaleModel
     public static class RigGeometryCalibrator
     {
         private static RigCalibration _sharedCalibration;
-        private static readonly System.Reflection.FieldInfo PlayerText1Field =
-            typeof(VRRig).GetField("playerText1", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-
-        public static RigCalibration Shared => _sharedCalibration ?? (_sharedCalibration = new RigCalibration());
+        private static readonly FieldInfo PlayerText1Field =
+            typeof(VRRig).GetField("playerText1", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
 
         public static ResolvedRigRefs ResolveRig(VRRig rig)
         {
@@ -125,7 +89,6 @@ namespace GTagFemaleModel
             Transform leftLower = null;
             Transform rightLower = null;
 
-            // 1. Prefer GorillaIK bone references (exact same hierarchy used by Gorilla Tag & GorillaLibrary)
             GorillaIK ik = rig.GetComponent<GorillaIK>();
             if (ik != null)
             {
@@ -137,7 +100,6 @@ namespace GTagFemaleModel
                 rightLower = ik.rightLowerArm;
             }
 
-            // 2. Fallback to standard gorilla_new transform paths / SkinnedMeshRenderer bone table
             Transform root = rig.transform;
             if (headBone == null)
             {
@@ -155,12 +117,10 @@ namespace GTagFemaleModel
             }
             else
             {
-                // GorillaIK.bodyBone is sometimes "rig/body_pivot" with child "body"
                 Transform innerBody = bodyBone.Find("body");
                 if (innerBody != null) bodyBone = innerBody;
             }
 
-            // If still missing, scan SkinnedMeshRenderer bones directly
             SkinnedMeshRenderer refSkin = bodyDefault ?? bodyNoHead;
             if (refSkin != null && refSkin.bones != null)
             {
@@ -194,11 +154,8 @@ namespace GTagFemaleModel
             Transform playerNameTextTf = null;
             try
             {
-                if (PlayerText1Field != null)
-                {
-                    Component tmpComp = PlayerText1Field.GetValue(rig) as Component;
-                    if (tmpComp != null) playerNameTextTf = tmpComp.transform;
-                }
+                if (PlayerText1Field != null && PlayerText1Field.GetValue(rig) is Component tmpComp)
+                    playerNameTextTf = tmpComp.transform;
             }
             catch (Exception) { }
 
@@ -220,10 +177,6 @@ namespace GTagFemaleModel
             };
         }
 
-        /// <summary>
-        /// Calibrates exact rest-pose torso, head, face, and fur UV coordinates from a live VRRig's
-        /// actual gorilla_new SkinnedMeshRenderer (runs once and caches for all rigs).
-        /// </summary>
         public static RigCalibration EnsureCalibrated(ResolvedRigRefs refs)
         {
             if (_sharedCalibration != null && _sharedCalibration.CalibratedFromMesh)
@@ -233,16 +186,10 @@ namespace GTagFemaleModel
             if (refs == null || refs.Rig == null) return cal;
 
             Transform rigTf = refs.Rig.transform;
-
-            // Measure exact bone-local axes aligned with the Gorilla's Right/Up/Forward
             if (refs.BodyBone != null)
-            {
                 ComputeSnappedOrthonormalBasis(refs.BodyBone, rigTf, out cal.BodyRight, out cal.BodyUp, out cal.BodyFwd);
-            }
             if (refs.HeadBone != null)
-            {
                 ComputeSnappedOrthonormalBasis(refs.HeadBone, rigTf, out cal.HeadRight, out cal.HeadUp, out cal.HeadFwd);
-            }
 
             SkinnedMeshRenderer skin = refs.BodyDefault ?? refs.BodyNoHead;
             if (skin != null && skin.sharedMesh != null && skin.sharedMesh.isReadable
@@ -250,7 +197,6 @@ namespace GTagFemaleModel
             {
                 Mesh mesh = skin.sharedMesh;
                 Vector3[] verts = mesh.vertices;
-                Vector2[] uvs = mesh.uv;
                 BoneWeight[] weights = mesh.boneWeights;
                 Matrix4x4[] bindposes = mesh.bindposes;
                 Transform[] bones = skin.bones;
@@ -264,8 +210,6 @@ namespace GTagFemaleModel
                     Vector3 bMin = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
                     Vector3 bMax = new Vector3(float.MinValue, float.MinValue, float.MinValue);
                     List<Vector3> bodyPts = new List<Vector3>(256);
-                    Vector2 furUvAccum = Vector2.zero;
-                    int furUvCount = 0;
 
                     bool anyHead = false;
                     Vector3 hMin = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
@@ -283,18 +227,10 @@ namespace GTagFemaleModel
                                 Vector3.Dot(local, cal.BodyRight),
                                 Vector3.Dot(local, cal.BodyUp),
                                 Vector3.Dot(local, cal.BodyFwd));
-
                             bMin = Vector3.Min(bMin, p);
                             bMax = Vector3.Max(bMax, p);
                             bodyPts.Add(p);
                             anyBody = true;
-
-                            // Sample fur UV from mid-back/side torso vertices (guaranteed pure gorilla fur, away from dark chest badge!)
-                            if (uvs != null && i < uvs.Length && p.z < 0f)
-                            {
-                                furUvAccum += uvs[i];
-                                furUvCount++;
-                            }
                         }
                         else if (pBone == headIdx)
                         {
@@ -303,7 +239,6 @@ namespace GTagFemaleModel
                                 Vector3.Dot(local, cal.HeadRight),
                                 Vector3.Dot(local, cal.HeadUp),
                                 Vector3.Dot(local, cal.HeadFwd));
-
                             hMin = Vector3.Min(hMin, p);
                             hMax = Vector3.Max(hMax, p);
                             anyHead = true;
@@ -316,15 +251,8 @@ namespace GTagFemaleModel
                         cal.TorsoMax = bMax;
                         cal.TorsoCenter = (bMin + bMax) * 0.5f;
                         cal.TorsoHalfWidth = Mathf.Clamp((bMax.x - bMin.x) * 0.5f, 0.10f, 0.22f);
-                        cal.TorsoHalfDepth = Mathf.Clamp((bMax.z - bMin.z) * 0.5f, 0.08f, 0.20f);
 
                         float h = bMax.y - bMin.y;
-                        cal.ChestHeightY = bMin.y + h * 0.64f;
-                        cal.WaistHeightY = bMin.y + h * 0.36f;
-                        cal.HipHeightY = bMin.y + h * 0.15f;
-                        cal.NeckHeightY = bMax.y - h * 0.05f;
-
-                        // Measure exact front surface Z at upper-chest height so bust embeds seamlessly!
                         float chestBandLow = bMin.y + h * 0.52f;
                         float chestBandHigh = bMin.y + h * 0.78f;
                         float maxFrontZ = float.MinValue;
@@ -337,61 +265,15 @@ namespace GTagFemaleModel
                             }
                         }
                         cal.ChestFrontZ = maxFrontZ > 0.03f ? maxFrontZ : bMax.z * 0.92f;
-
-                        if (furUvCount > 0)
-                        {
-                            cal.TorsoFurUv = furUvAccum / furUvCount;
-                            cal.HasValidFurUv = true;
-                        }
                     }
 
                     if (anyHead && (hMax.y - hMin.y) > 0.10f)
                     {
                         cal.HeadMin = hMin;
                         cal.HeadMax = hMax;
-                        cal.HeadCenter = (hMin + hMax) * 0.5f;
-                        cal.HeadRadiusX = Mathf.Clamp((hMax.x - hMin.x) * 0.5f, 0.10f, 0.20f);
-                        cal.HeadRadiusY = Mathf.Clamp((hMax.y - hMin.y) * 0.5f, 0.10f, 0.20f);
-                        cal.HeadRadiusZ = Mathf.Clamp((hMax.z - hMin.z) * 0.5f, 0.10f, 0.20f);
                     }
 
                     cal.CalibratedFromMesh = anyBody || anyHead;
-                }
-            }
-
-            // Measure exact face bounds from rig.faceRenderer in headBone space so eyelashes & blush sit millimeter-perfect!
-            if (refs.FaceRenderer != null && refs.HeadBone != null)
-            {
-                MeshFilter mf = refs.FaceRenderer.GetComponent<MeshFilter>();
-                if (mf != null && mf.sharedMesh != null)
-                {
-                    Bounds fb = mf.sharedMesh.bounds;
-                    Vector3 fMin = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
-                    Vector3 fMax = new Vector3(float.MinValue, float.MinValue, float.MinValue);
-
-                    for (int c = 0; c < 8; c++)
-                    {
-                        Vector3 corner = fb.center + new Vector3(
-                            ((c & 1) != 0 ? fb.extents.x : -fb.extents.x),
-                            ((c & 2) != 0 ? fb.extents.y : -fb.extents.y),
-                            ((c & 4) != 0 ? fb.extents.z : -fb.extents.z));
-                        Vector3 worldPt = refs.FaceRenderer.transform.TransformPoint(corner);
-                        Vector3 headLocal = refs.HeadBone.InverseTransformPoint(worldPt);
-                        Vector3 p = new Vector3(
-                            Vector3.Dot(headLocal, cal.HeadRight),
-                            Vector3.Dot(headLocal, cal.HeadUp),
-                            Vector3.Dot(headLocal, cal.HeadFwd));
-                        fMin = Vector3.Min(fMin, p);
-                        fMax = Vector3.Max(fMax, p);
-                    }
-
-                    if ((fMax.x - fMin.x) > 0.06f && (fMax.y - fMin.y) > 0.05f)
-                    {
-                        cal.FaceCenter = (fMin + fMax) * 0.5f;
-                        cal.FaceWidth = Mathf.Clamp(fMax.x - fMin.x, 0.11f, 0.24f);
-                        cal.FaceHeight = Mathf.Clamp(fMax.y - fMin.y, 0.09f, 0.22f);
-                        cal.FaceFrontZ = fMax.z;
-                    }
                 }
             }
 
@@ -399,16 +281,13 @@ namespace GTagFemaleModel
             if (Plugin.Log != null && cal.CalibratedFromMesh)
             {
                 Plugin.Log.LogInfo(
-                    $"[Calibrator] Calibrated from live gorilla_new mesh: " +
-                    $"TorsoY=[{cal.TorsoMin.y:F3}..{cal.TorsoMax.y:F3}] ChestZ={cal.ChestFrontZ:F3} " +
-                    $"HeadCenter={cal.HeadCenter} FaceCenter={cal.FaceCenter} FaceZ={cal.FaceFrontZ:F3} FurUV={cal.TorsoFurUv}");
+                    $"[Calibrator] TorsoY=[{cal.TorsoMin.y:F3}..{cal.TorsoMax.y:F3}] ChestZ={cal.ChestFrontZ:F3}");
             }
             return cal;
         }
 
         private static void ComputeSnappedOrthonormalBasis(Transform bone, Transform rigRoot, out Vector3 right, out Vector3 up, out Vector3 fwd)
         {
-            // Project rig's canonical up/forward into bone local space and snap cleanly if nearly axis-aligned
             Vector3 rawUp = bone.InverseTransformDirection(rigRoot.up);
             Vector3 rawFwd = bone.InverseTransformDirection(rigRoot.forward);
 
@@ -422,12 +301,7 @@ namespace GTagFemaleModel
         private static Vector3 SnapNearCardinal(Vector3 v)
         {
             if (v.sqrMagnitude < 1e-6f) return Vector3.up;
-            Vector3[] cardinals =
-            {
-                Vector3.right, Vector3.left,
-                Vector3.up, Vector3.down,
-                Vector3.forward, Vector3.back
-            };
+            Vector3[] cardinals = { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
             for (int i = 0; i < cardinals.Length; i++)
             {
                 if (Vector3.Dot(v, cardinals[i]) > 0.94f) return cardinals[i];
@@ -441,22 +315,16 @@ namespace GTagFemaleModel
             if (target != null)
             {
                 for (int i = 0; i < bones.Length; i++)
-                {
                     if (bones[i] == target) return i;
-                }
             }
             if (!string.IsNullOrEmpty(fallbackNameContains))
             {
                 for (int i = 0; i < bones.Length; i++)
-                {
                     if (bones[i] != null && bones[i].name.Equals(fallbackNameContains, StringComparison.OrdinalIgnoreCase))
                         return i;
-                }
                 for (int i = 0; i < bones.Length; i++)
-                {
                     if (bones[i] != null && bones[i].name.IndexOf(fallbackNameContains, StringComparison.OrdinalIgnoreCase) >= 0)
                         return i;
-                }
             }
             return -1;
         }

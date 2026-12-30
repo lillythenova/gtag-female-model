@@ -7,25 +7,9 @@ using UnityEngine;
 
 namespace GTagFemaleModel
 {
-    public struct SyncedPeerInfo
-    {
-        public int ActorNumber;
-        public string NickName;
-        public FemaleModelProfile Profile;
-        public float LastSeenTime;
-    }
-
     /// <summary>
-    /// Ban-safe multiplayer networking for GTag Female Model:
-    /// 1. ZERO CustomProperties — NEVER calls SetCustomProperties on players or rooms (100% compliant
-    ///    with the GorillaLibrary safety policy and invisible to CustomProperty mod checkers!).
-    /// 2. Official GorillaLibrary NetChannel transport (EventCode 71) with seamless receive compatibility
-    ///    for BOTH GorillaLibrary 1.1.1 (working around its 3-vs-4 element receive bug) AND GorillaLibrary 1.1.2+.
-    /// 3. Strictly respects NetworkSafetyScope (default: ModdedOnly — sends ZERO packets in public/vanilla rooms!).
-    /// 4. Peer-targeted unicast/multicast (TargetActors) — customization updates are ONLY sent to confirmed
-    ///    peers running this mod (ZERO packets sent if nobody else has it!).
-    /// 5. Strict token-bucket rate limiter (max 4 pkt/s) + 0.25s edit debouncing + incoming flood guard
-    ///    + 28-byte checksummed binary packets with full bounds clamping.
+    /// Ban-safe peer networking for GTag Female Model using GorillaLibrary NetChannel (EventCode 71,
+    /// EventCaching.DoNotCache, peer-targeted TargetActors, zero CustomProperties, max 4 pkt/s).
     /// </summary>
     public sealed class SafeNetChannelSync : MonoBehaviour
     {
@@ -48,8 +32,6 @@ namespace GTagFemaleModel
         private readonly HashSet<int> _confirmedPeers = new HashSet<int>();
         private readonly HashSet<int> _knownRoomActors = new HashSet<int>();
         private readonly Dictionary<int, uint> _lastReceivedSeq = new Dictionary<int, uint>();
-        private readonly Dictionary<int, float> _peerLastSeen = new Dictionary<int, float>();
-        private readonly Dictionary<int, FemaleModelProfile> _peerProfiles = new Dictionary<int, FemaleModelProfile>();
         private readonly Dictionary<int, float> _rxRateWindowStart = new Dictionary<int, float>();
         private readonly Dictionary<int, int> _rxRateWindowCount = new Dictionary<int, int>();
 
@@ -70,11 +52,7 @@ namespace GTagFemaleModel
         private float _nextInitialHelloRetryTime;
         private int _initialHelloAttempts;
 
-        // Telemetry for UI
         public int ConfirmedPeerCount => _confirmedPeers.Count;
-        public int PacketsSentCount { get; private set; }
-        public int PacketsReceivedCount { get; private set; }
-        public bool UsingGorillaLibraryChannel => _glChannel != null && _glChannel.IsReady;
 
         private void Awake()
         {
@@ -198,35 +176,7 @@ namespace GTagFemaleModel
         public void MarkLocalProfileDirty()
         {
             _localProfileDirty = true;
-            // Coalesce rapid slider drags into 1 tiny 28-byte packet!
             _dirtyFlushAllowedTime = Time.time + 0.25f;
-        }
-
-        public void RequestManualResync()
-        {
-            if (!Plugin.IsSafeNetworkingAllowedNow) return;
-            _sendQueue.Clear();
-            EnqueueHelloToAllOthers();
-        }
-
-        public List<SyncedPeerInfo> GetConnectedPeerSnapshots()
-        {
-            List<SyncedPeerInfo> list = new List<SyncedPeerInfo>(_confirmedPeers.Count);
-            foreach (int actor in _confirmedPeers)
-            {
-                NetPlayer np = ResolveNetPlayer(actor);
-                string nick = np != null && !string.IsNullOrEmpty(np.NickName) ? np.NickName : ("Player #" + actor);
-                _peerProfiles.TryGetValue(actor, out FemaleModelProfile prof);
-                _peerLastSeen.TryGetValue(actor, out float seen);
-                list.Add(new SyncedPeerInfo
-                {
-                    ActorNumber = actor,
-                    NickName = nick,
-                    Profile = prof,
-                    LastSeenTime = seen
-                });
-            }
-            return list;
         }
 
         // =========================================================================
@@ -269,8 +219,6 @@ namespace GTagFemaleModel
             _confirmedPeers.Clear();
             _knownRoomActors.Clear();
             _lastReceivedSeq.Clear();
-            _peerLastSeen.Clear();
-            _peerProfiles.Clear();
             _rxRateWindowStart.Clear();
             _rxRateWindowCount.Clear();
             _sendQueue.Clear();
@@ -319,8 +267,6 @@ namespace GTagFemaleModel
             _confirmedPeers.Remove(actorNumber);
             _knownRoomActors.Remove(actorNumber);
             _lastReceivedSeq.Remove(actorNumber);
-            _peerLastSeen.Remove(actorNumber);
-            _peerProfiles.Remove(actorNumber);
             _rxRateWindowStart.Remove(actorNumber);
             _rxRateWindowCount.Remove(actorNumber);
 
@@ -385,14 +331,9 @@ namespace GTagFemaleModel
             try
             {
                 if (_glChannel != null && _glChannel.IsReady)
-                {
                     _glChannel.SendUnicast(payload, target);
-                }
                 else
-                {
                     SendRawNetChannelFormat(payload, msgType: 2, new[] { target.ActorNumber });
-                }
-                PacketsSentCount++;
             }
             catch (Exception) { }
         }
@@ -406,16 +347,13 @@ namespace GTagFemaleModel
             try
             {
                 if (_glChannel != null && _glChannel.IsReady)
-                {
                     _glChannel.SendMulticast(payload, targets);
-                }
                 else
                 {
                     int[] actorIds = new int[targets.Count];
                     for (int i = 0; i < targets.Count; i++) actorIds[i] = targets[i].ActorNumber;
                     SendRawNetChannelFormat(payload, msgType: 1, actorIds);
                 }
-                PacketsSentCount++;
             }
             catch (Exception) { }
         }
@@ -503,11 +441,8 @@ namespace GTagFemaleModel
                 return;
             _lastReceivedSeq[senderActor] = seq;
 
-            PacketsReceivedCount++;
             bool isNewPeer = _confirmedPeers.Add(senderActor);
             _knownRoomActors.Add(senderActor);
-            _peerProfiles[senderActor] = profile;
-            _peerLastSeen[senderActor] = now;
 
             if (FemaleModelManager.Instance != null)
             {

@@ -39,7 +39,6 @@ namespace GTagFemaleModel
         {
             public int SourceMeshId;
             public int WaistQ;
-            public int HipQ;
             public int ShoulderQ;
             public int ChestQ;
 
@@ -47,7 +46,6 @@ namespace GTagFemaleModel
             {
                 return SourceMeshId == o.SourceMeshId
                     && WaistQ == o.WaistQ
-                    && HipQ == o.HipQ
                     && ShoulderQ == o.ShoulderQ
                     && ChestQ == o.ChestQ;
             }
@@ -58,7 +56,6 @@ namespace GTagFemaleModel
                 {
                     int h = SourceMeshId;
                     h = (h * 397) ^ WaistQ;
-                    h = (h * 397) ^ HipQ;
                     h = (h * 397) ^ ShoulderQ;
                     h = (h * 397) ^ ChestQ;
                     return h;
@@ -125,7 +122,6 @@ namespace GTagFemaleModel
             {
                 SourceMeshId = sourceMesh.GetInstanceID(),
                 WaistQ = Mathf.RoundToInt(profile.WaistTaper * 40f),
-                HipQ = Mathf.RoundToInt(profile.HipCurve * 40f),
                 ShoulderQ = Mathf.RoundToInt(profile.ShoulderSlim * 40f),
                 ChestQ = Mathf.RoundToInt(profile.ChestSize * 30f)
             };
@@ -176,7 +172,6 @@ namespace GTagFemaleModel
 
             float torsoMinY = cal.TorsoMin.y;
             float waistAmt = profile.WaistTaper;
-            float hipAmt = profile.HipCurve;
             float shoulderAmt = profile.ShoulderSlim;
             float chestAmt = profile.ChestSize;
 

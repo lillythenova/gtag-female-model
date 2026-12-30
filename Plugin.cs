@@ -208,10 +208,6 @@ namespace GTagFemaleModel
                     {
                         if (FemaleModelManager.Instance != null) FemaleModelManager.Instance.OnRigRemoved(rig);
                     },
-                    onColorChanged: (rig, color) =>
-                    {
-                        if (FemaleModelManager.Instance != null) FemaleModelManager.Instance.OnRigColorChanged(rig, color);
-                    },
                     onRoomJoined: () =>
                     {
                         if (SafeNetChannelSync.Instance != null) SafeNetChannelSync.Instance.NotifyRoomStateChanged();
@@ -262,7 +258,6 @@ namespace GTagFemaleModel
             Action onGameInit,
             Action<VRRig, NetPlayer> onRigAdded,
             Action<VRRig> onRigRemoved,
-            Action<VRRig, Color> onColorChanged,
             Action onRoomJoined,
             Action onRoomLeft,
             Action<NetPlayer> onPlayerEntered,
@@ -274,7 +269,6 @@ namespace GTagFemaleModel
             {
                 GorillaLibrary.Events.Rig.OnRigAdded += onRigAdded;
                 GorillaLibrary.Events.Rig.OnRigRemoved += onRigRemoved;
-                GorillaLibrary.Events.Rig.OnColourChanged += onColorChanged;
             }
             if (GorillaLibrary.Events.Room != null)
             {
