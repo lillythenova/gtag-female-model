@@ -86,6 +86,12 @@ done
   "${RES_ARGS[@]}" \
   "$PROJECT_DIR"/*.cs
 
+# CI builds should produce the assembly without requiring a local game install.
+if [ "${BUILD_ONLY:-false}" = "true" ]; then
+  echo "Built assembly: $PROJECT_DIR/bin/Release/GTagFemaleModel.dll"
+  exit 0
+fi
+
 # Atomic inode swap so rebuilding while Gorilla Tag is open never corrupts Wine/Mono's mmap!
 cp "$PROJECT_DIR/bin/Release/GTagFemaleModel.dll" "$P/.GTagFemaleModel.dll.tmp"
 mv -f "$P/.GTagFemaleModel.dll.tmp" "$P/GTagFemaleModel.dll"
